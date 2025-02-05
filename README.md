@@ -88,7 +88,7 @@ Usage
           // These options correspond to Jimp autocrop: https://github.com/oliver-moran/jimp/tree/master/packages/plugin-crop#autocrop
 
         },
-stopOnPageError: true // If true, when the page has an unhandled error, the screenshot will be canceled if it hasn't been taken already.
+        stopOnPageError: true // If true, when the page has an unhandled error, the screenshot will be canceled if it hasn't been taken already.
       },
       useImage);
 
