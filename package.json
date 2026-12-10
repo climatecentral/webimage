@@ -1,6 +1,6 @@
 {
   "name": "webimage",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": "Takes some html (with whatever you want embedded in it) and changes it into an image via headless Chrome.",
   "main": "index.js",
   "scripts": {
