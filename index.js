@@ -98,7 +98,8 @@ function Webimage(launchOptsOrConstructorDone, possibleConstructorDone) {
       waitForFunctionOpts,
       waitForPageEvent,
       pdfOpts,
-      stopOnPageError = false
+      stopOnPageError = false,
+      pageEventTimeout = 30000
     },
     getImageDone
   ) {
@@ -128,7 +129,11 @@ function Webimage(launchOptsOrConstructorDone, possibleConstructorDone) {
       }
 
       if (html || url) {
-        loadPage(evaluatePageLoad);
+        if (waitForPageEvent) {
+          loadPageForEvent(evaluatePageLoad);
+        } else {
+          loadPage(evaluatePageLoad);
+        }
       } else {
         conclude(new Error('No html or url given to getImage.'));
       }
@@ -144,13 +149,36 @@ function Webimage(launchOptsOrConstructorDone, possibleConstructorDone) {
               );
             }
             if (waitForPageEvent) {
-              await page.evaluate(eventWaitPageFn, waitForPageEvent);
+              await page.waitForFunction(pageEventSeenFn, waitForPageEvent, {
+                polling: 100,
+                timeout: pageEventTimeout
+              });
             }
           } catch (error) {
-            conclude(error);
+            conclude(waitForPageEvent && error.name === 'TimeoutError' ?
+              new Error(`Page event "${waitForPageEvent}" did not fire within ${pageEventTimeout} ms.`) :
+              error
+            );
+            return;
           }
           getImagesFromLoadedPage(conclude);
         }
+      }
+
+      // The event listener is installed before any page script runs, so the event is caught whenever it fires.
+      // `waitLimit` does not apply: the page gets until `pageEventTimeout` to load and fire the event.
+      function loadPageForEvent(loadDone) {
+        var loading;
+        if (html) {
+          loading = page.setContent(withPageEventRecorder(html, waitForPageEvent), {
+            timeout: pageEventTimeout
+          });
+        } else {
+          loading = page
+            .addInitScript(recordPageEventFn, waitForPageEvent)
+            .then(() => page.goto(url, { timeout: pageEventTimeout }));
+        }
+        loading.then(() => loadDone(), loadDone);
       }
 
       function loadPage(loadDone) {
@@ -397,12 +425,24 @@ async function stall(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function eventWaitPageFn(eventName) {
-  function executor(resolve) {
-    document.addEventListener(eventName, resolve, { once: true });
-  }
+function recordPageEventFn(eventName) {
+  window.__webimagePageEvents = window.__webimagePageEvents || {};
+  document.addEventListener(
+    eventName,
+    () => (window.__webimagePageEvents[eventName] = true),
+    { once: true }
+  );
+}
 
-  return new Promise(executor);
+function pageEventSeenFn(eventName) {
+  return !!(window.__webimagePageEvents && window.__webimagePageEvents[eventName]);
+}
+
+// Init scripts do not run for page.setContent, so the recorder goes into the html itself, ahead of the page's scripts.
+function withPageEventRecorder(html, eventName) {
+  const name = JSON.stringify(eventName).replace(/</g, "\\u003c");
+  const script = `<script>(${recordPageEventFn.toString()})(${name});</script>`;
+  return html.replace(/^(\s*<!doctype[^>]*>)?/i, (doctype = '') => doctype + script);
 }
 
 module.exports = Webimage;
