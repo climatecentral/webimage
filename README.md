@@ -121,7 +121,9 @@ If you'd like to produce a single animated gif from the bursts instead of severa
 
 - `makeBurstsIntoAnimatedGif: true`. This is currently slightly wonky, though; it produces gifs that are viewable in Firefox and Chrome, but Gimp says they're invalid.
 
-If you want to wait until an event on the page fires before taking the screenshot, provide the event name in the `waitForPageEvent` opt.
+If you want to wait until an event on the page fires before taking the screenshot, provide the event name in the `waitForPageEvent` opt. The event must be dispatched on `document`. Webimage starts listening before any of the page's scripts run, so the event is caught however soon the page fires it, even while the page is still loading.
+
+When `waitForPageEvent` is set, `waitLimit` does not apply. Instead, the page has `pageEventTimeout` milliseconds (default 30000) to load and fire the event. If it doesn't, `getImage` calls back with an error saying the event did not fire.
 
 ## A note on Chromium vs. Webkit
 
